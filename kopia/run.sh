@@ -132,9 +132,21 @@ else
 	exit 1
 fi
 
-# The default soft limit for the content files (the actual data) is 5.2 GB which might be too much if multiple containers run alongside each other for the hosts filesystem.
-echo "Setting content cache soft limit"
-kopia cache set --content-cache-size-mb=2000
+# Kopia's default soft limits are 5.2 GB per cache and there is no hard limit, which is too much
+# if several containers share one disk. Soft limits are only enforced by the periodic sweep,
+# hard limits always. Worst case per container is the sum of both hard limits.
+# The content cache (file data) only helps restores, file verification and maintenance.
+# The metadata cache (directory listings, manifests) speeds up snapshots and is small.
+content_cache_mb="${CONTENT_CACHE_MB:-300}"
+content_cache_limit_mb="${CONTENT_CACHE_LIMIT_MB:-500}"
+metadata_cache_mb="${METADATA_CACHE_MB:-300}"
+metadata_cache_limit_mb="${METADATA_CACHE_LIMIT_MB:-500}"
+echo "Setting cache limits (content $content_cache_mb/$content_cache_limit_mb MB, metadata $metadata_cache_mb/$metadata_cache_limit_mb MB soft/hard)"
+kopia cache set \
+	--content-cache-size-mb="$content_cache_mb" \
+	--content-cache-size-limit-mb="$content_cache_limit_mb" \
+	--metadata-cache-size-mb="$metadata_cache_mb" \
+	--metadata-cache-size-limit-mb="$metadata_cache_limit_mb"
 
 # Start server
 echo "Starting server"
